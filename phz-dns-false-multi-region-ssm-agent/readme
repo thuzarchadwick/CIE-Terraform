@@ -1,0 +1,298 @@
+aws sts get-caller-identity \
+  --profile thuzar-aws-master-account
+
+export AWS_PROFILE=thuzar-aws-master-account
+export AWS_DEFAULT_REGION=us-east-1
+
+export AWS_PROFILE=thuzar-aws-master-account
+export AWS_DEFAULT_REGION=us-east-2
+
+export AWS_PROFILE=thuzar-aws-master-account
+export AWS_DEFAULT_REGION=ca-central-1
+
+
+aws ec2 describe-instances \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account \
+  --filters "Name=instance-state-name,Values=running" \
+  --query 'Reservations[*].Instances[*].[InstanceId,PrivateIpAddress,State.Name,Tags[?Key==`Name`].Value|[0]]' \
+  --output table
+
+aws ec2 describe-instances \
+  --region us-east-2 \
+  --profile thuzar-aws-master-account \
+  --filters "Name=instance-state-name,Values=running" \
+  --query 'Reservations[*].Instances[*].[InstanceId,PrivateIpAddress,State.Name,Tags[?Key==`Name`].Value|[0]]' \
+  --output table
+
+aws ec2 describe-instances \
+  --region ca-central-1 \
+  --profile thuzar-aws-master-account \
+  --filters "Name=instance-state-name,Values=running" \
+  --query 'Reservations[*].Instances[*].[InstanceId,PrivateIpAddress,State.Name,Tags[?Key==`Name`].Value|[0]]' \
+  --output table
+
+
+Step 2. Verify VPC endpoints
+
+aws ec2 describe-vpc-endpoints \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account \
+  --query 'VpcEndpoints[*].[VpcEndpointId,ServiceName,State]' \
+  --output table
+
+aws ec2 describe-vpc-endpoints \
+  --region us-east-2 \
+  --profile thuzar-aws-master-account \
+  --query 'VpcEndpoints[*].[VpcEndpointId,ServiceName,State]' \
+  --output table
+
+  aws ec2 describe-vpc-endpoints \
+  --region ca-central-1 \
+  --profile thuzar-aws-master-account \
+  --query 'VpcEndpoints[*].[VpcEndpointId,ServiceName,State]' \
+  --output table
+
+
+Step 3. Verify VPC peering
+
+aws ec2 describe-vpc-peering-connections \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account \
+  --query 'VpcPeeringConnections[*].[VpcPeeringConnectionId,Status.Code]' \
+  --output table
+
+Step 4. Verify Session Manager
+
+aws ssm describe-instance-information \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account \
+  --output table
+
+aws ssm describe-instance-information \
+  --region us-east-2 \
+  --profile thuzar-aws-master-account \
+  --output table
+
+  
+Step 5. Test Session Manager connectivity
+
+Instance ID require  
+
+aws ssm start-session \
+  --target i-07a4b4b972f7ab5d8 \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account
+aws ssm start-session \
+  --target i-040475c05fe1569b8 \
+  --region us-east-2 \
+  --profile thuzar-aws-master-account
+
+aws ssm start-session \
+  --target  i-08a208ecd2b82e519 \
+  --region ca-central-1 \
+  --profile thuzar-aws-master-account
+
+
+Step 6. Test DNS resolution inside EC2
+nslookup ssm.us-east-1.amazonaws.com
+nslookup ssmmessages.us-east-1.amazonaws.com
+
+nslookup ssm.us-east-2.amazonaws.com
+nslookup ssmmessages.us-east-2.amazonaws.com
+
+nslookup ssm.ca-central-1.amazonaws.com
+nslookup ssmmessages.ca-central-1.amazonaws.com
+
+Checking security group 
+
+aws ec2 describe-security-groups \
+  --group-ids sg-0be741aaa438cf42c \
+  --region us-east-2 \
+  --profile thuzar-aws-master-account
+
+Next: Check existing egress rules
+Run:
+aws ec2 describe-security-group-rules \
+  --filters Name=group-id,Values=sg-0974755474ff4d4f3 \
+  --region us-east-2 \
+  --profile thuzar-aws-master-account \
+  --query 'SecurityGroupRules[*].[SecurityGroupRuleId,IsEgress,IpProtocol,FromPort,ToPort,CidrIpv4,Description]' \
+  --output table
+
+whether the instance is running and which IAM instance profile is attached.
+
+Run:
+aws ec2 describe-instances \
+  --instance-ids i-00d04e39b3fc160d3 \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account \
+  --query 'Reservations[*].Instances[*].[InstanceId,State.Name,IamInstanceProfile.Arn,SubnetId,VpcId,PrivateIpAddress]' \
+  
+
+The Spoke VPC must also be associated with the private hosted zones for SSM and SSMMessages.
+
+First, let's identify your private hosted zone IDs. Run:
+
+aws route53 list-hosted-zones \
+  --profile thuzar-aws-master-account \
+  --query "HostedZones[?Name=='ssm.us-east-1.amazonaws.com.' || Name=='ssmmessages.us-east-1.amazonaws.com.'].[Id,Name]" \
+  --output table
+
+Now let's check which VPCs are associated with these zones.
+
+Run the first command:
+aws route53 get-hosted-zone \
+  --id Z00122771KP46OQSZCADL \
+  --profile thuzar-aws-master-account \
+  --query 'VPCs[*].[VPCId,VPCRegion]' \
+  --output table
+
+aws route53 get-hosted-zone \
+  --id Z00839391R6WXO7WHLJJG \
+  --profile thuzar-aws-master-account \
+  --query 'VPCs[*].[VPCId,VPCRegion]' \
+
+vpc-05b1fffabf6d2a2ee
+Possible DNS configuration issue
+If vpc-09609803a0a001ebb is your Hub VPC and vpc-05b1fffabf6d2a2ee is your Spoke VPC, the Spoke may not be able to resolve the custom SSM endpoint DNS records
+
+Inspect hosted zone
+
+aws route53 list-resource-record-sets \
+  --hosted-zone-id Z00122771KP46OQSZCADL \
+  --profile thuzar-aws-master-account \
+  --output table
+
+VPC association mismatch if the EC2 instance is supposed to use that private hosted zone. However, we should not assume DNS is the only cause of TargetNotConnected.
+
+Before changing the hosted zone associations, let's verify the VPC endpoint itself.
+
+Run:
+aws ec2 describe-vpc-endpoints \
+  --vpc-endpoint-ids vpce-0c0bbea05a668d58d \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account \
+  --query 'VpcEndpoints[0].[VpcEndpointId,ServiceName,State,VpcId,SubnetIds,Groups[*].GroupId,PrivateDnsEnabled]' \
+  --output table
+
+The endpoint itself is available. Now we need to verify whether its security group permits HTTPS traffic from your Spoke EC2 instance.
+
+Step 1 — Inspect the endpoint security group
+aws ec2 describe-security-group-rules \
+  --filters Name=group-id,Values=sg-0c36b89782720ab22 \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account \
+  --query 'SecurityGroupRules[*].[IsEgress,IpProtocol,FromPort,ToPort,CidrIpv4,ReferencedGroupInfo.GroupId]' \
+  --output table
+
+
+sudo systemctl status amazon-ssm-agent
+sudo tail -50 /var/log/amazon/ssm/amazon-ssm-agent.log
+
+
+### reate a separate S3 bucket in Canada.
+
+Run this from your local Ubuntu terminal:
+aws s3 mb s3://thuzar-sg-storage-2026 \
+  --region us-east-1
+
+Then upload AWS CLI:
+aws s3 cp awscliv2.zip \
+  s3://thuzar-sg-storage-2026/tools/awscliv2.zip \
+  --region us-east-1
+
+Verify:
+aws s3 ls s3://thuzar-sg-storage-2026/tools/ \
+  --region us-east-1
+
+This lets us test your Canada S3 Interface Endpoint using a bucket in the same Region.
+
+two stages:
+1. Local Ubuntu/WSL terminal: Download AWS CLI v2, create the ZIP file, create the Canada S3 bucket, and upload the ZIP.
+2. Private EC2 terminal: Download the ZIP from S3, extract it, and install AWS CLI.
+Stage 1 — Local Ubuntu/WSL terminal
+Run these commands one by one.
+
+1. Download AWS CLI v2
+sudo apt update
+sudo apt install -y curl unzip
+
+curl -fL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" \
+  -o awscliv2.zip
+
+2. Verify the downloaded ZIP
+ls -lh awscliv2.zip
+unzip -t awscliv2.zip
+
+3. Create the Canada S3 bucket
+aws s3 mb s3://thuzar-canada-private-storage-2026 \
+  --region ca-central-1
+
+If the bucket already exists and belongs to your account, skip this command.
+
+4. Upload AWS CLI to S3
+aws s3 cp awscliv2.zip \
+  s3://thuzar-canada-private-storage-2026/tools/awscliv2.zip \
+  --region ca-central-1
+
+5. Verify the upload
+aws s3 ls s3://thuzar-canada-private-storage-2026/tools/ \
+  --region ca-central-1
+
+You should see awscliv2.zip.
+Stage 2 — Private EC2 terminal (through SSM)
+Now connect to your Canada private EC2 instance using Session Manager.
+
+1. Download AWS CLI from S3
+
+Because EC2 instance does not yet have AWS CLI installed, use a presigned URL generated on local terminal.
+
+On local terminal, run:
+aws s3 presign \
+  s3://thuzar-canada-private-storage-2026/tools/awscliv2.zip \
+  --region ca-central-1 \
+  --expires-in 3600
+
+Copy the generated URL.
+
+On your private EC2 terminal, run:
+curl -fL 'PASTE_YOUR_PRESIGNED_URL_HERE' \
+  -o /tmp/awscliv2.zip
+
+2. Verify the downloaded file
+ls -lh /tmp/awscliv2.zip
+python3 -m zipfile -t /tmp/awscliv2.zip
+
+3. Extract AWS CLI
+python3 -m zipfile -e /tmp/awscliv2.zip /tmp/awscli-install
+
+4. Install AWS CLI
+chmod +x /tmp/awscli-install/aws/dist/aws
+
+sudo /tmp/awscli-install/aws/install --update
+
+5. Verify installation
+aws --version
+
+Expected output will look similar to:
+aws-cli/2.x.x Python/3.x.x Linux/x86_64
+
+Stage 3 — Test S3 access from private EC2
+After installing AWS CLI, test access:
+
+1. List the bucket
+aws s3 ls s3://thuzar-canada-private-storage-2026/ \
+  --region ca-central-1
+
+2. Create a test file
+echo "Hello from Canada Private EC2!" | tee /tmp/test-s3.txt
+
+3. Upload the test file
+aws s3 cp /tmp/test-s3.txt \
+  s3://thuzar-canada-private-storage-2026/test-s3.txt \
+  --region ca-central-1
+
+4. Verify the uploaded file
+aws s3 ls s3://thuzar-canada-private-storage-2026/ \
+  --region ca-central-1

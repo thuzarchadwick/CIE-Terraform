@@ -1,0 +1,5 @@
+owner               = "thuzar"
+aws_virginia_region = "us-east-1"
+aws_ohio_region     = "us-east-2"
+aws_canada_region   = "ca-central-1"
+aws_instance_type   = "t3.micro"

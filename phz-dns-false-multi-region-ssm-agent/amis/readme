@@ -1,0 +1,134 @@
+
+GET THE IMAGE ID
+
+aws ec2 describe-images \
+  --image-ids ami-0dc552f6ef0020851 \
+  --region us-east-1 \
+  --query 'Images[0].BlockDeviceMappings[*].Ebs.SnapshotId' \
+  --output table
+
+# DEREGISTER IMAGE (DELETE IMAGE) 
+aws ec2 deregister-image \
+  --image-id ami-0dc552f6ef0020851 \
+  --region us-east-1
+
+# **Packer – AWS Custom AMI**
+Build 3 reusable Ubuntu AMIs using HashiCorp Packer and Docker.
+
+| AMI       | Service      | Port |
+| --------- | ------------ | ---- |
+| Customer  | Fake Service | 9001 |
+| Account   | Fake Service | 9002 |
+| Statement | Fake Service | 9003 |
+
+Docker image: `nicholasjackson/fake-service:v0.23.1`
+
+
+Check versions:ppacker version / aws --version
+
+## **3. Configuration**
+Edit `variables.pkrvars.hcl`:
+owner             = "hc"
+aws_region        = "ap-northeast-3"
+aws_instance_type = "t2.micro"
+
+
+## **4. Install Packer Plugin**
+
+packer plugins install github.com/hashicorp/amazon
+
+## **5. Build AMIs**
+
+Set AWS profile:
+
+export AWS_PROFILE=lesson-prod-admin
+
+## Initialize, validate, and build:
+packer init .
+packer validate -var-file="variables.pkrvars.hcl" .
+packer build -parallel-builds=1 -var-file="variables.pkrvars.hcl" .
+
+Packer automatically:
+1. Launches temporary EC2 instances.2. Installs Docker.3. Pulls Fake Service images.4. Creates custom AMIs.5. Cleans up temporary resources.
+
+## **6. Verify AMIs**
+
+aws ec2 describe-images \
+  --owners self \
+  --region ap-northeast-3 \
+  --query "Images[*].[ImageId,Name]" \
+  --output table
+
+
+## **7. Cleanup AMIs and Snapshots**
+
+**List project AMIs:**
+
+aws ec2 describe-images \
+  --owners self \
+  --region ap-northeast-3 \
+  --filters "Name=name,Values=lab-*" \
+  --query "Images[*].[ImageId,Name]" \
+  --output table
+
+**Deregister project AMIs:**
+REGION=ap-northeast-3
+PROFILE=lesson-prod-admin
+
+AMI_IDS=$(aws ec2 describe-images \
+  --owners self \
+  --region "$REGION" \
+  --filters "Name=name,Values=lab-*" \
+  --query 'Images[*].ImageId' \
+  --output text \
+  --profile "$PROFILE")
+
+for AMI_ID in $AMI_IDS; do
+  aws ec2 deregister-image \
+    --image-id "$AMI_ID" \
+    --region "$REGION" \
+    --profile "$PROFILE"
+done
+
+
+**List snapshots:**
+
+aws ec2 describe-snapshots \
+  --owner-ids self \
+  --region ap-northeast-3 \
+  --query 'Snapshots[*].[SnapshotId,Description]' \
+  --output table \
+  --profile lesson-prod-admin
+
+
+**Delete snapshots:**Only delete snapshots belonging to this project that are no longer needed.
+
+aws ec2 delete-snapshot \
+  --snapshot-id SNAPSHOT_ID \
+  --region ap-northeast-3 \
+  --profile lesson-prod-admin
+
+
+## **8. Important Notes**
+
+- Packer removes temporary build resources after successful builds.
+- Final AMIs and snapshots remain until deleted.
+- Deregistering an AMI does not terminate EC2 instances.
+- Check snapshot dependencies before deletion.
+- Fake Service containers use `--restart unless-stopped`.
+- The custom Ubuntu AMI removes the Snap version of SSM Agent.
+
+## **9. Useful Commands**
+
+| Task       | Command                                               |
+| ---------- | ----------------------------------------------------- |
+| Initialize | `packer init .`                                       |
+| Format     | `packer fmt .`                                        |
+| Validate   | `packer validate -var-file="variables.pkrvars.hcl" .` |
+| Build      | `packer build -var-file="variables.pkrvars.hcl" .`    |
+| List AMIs  | `aws ec2 describe-images --owners self`               |
+| Delete AMI | `aws ec2 deregister-image --image-id AMI_ID`          |
+
+**Project goal:** Build reusable Ubuntu AMIs for Customer, Account, and Statement microservices using Packer and Docker.
+
+**Small correction:** Your original notes say 3 AMIs in the overview but 4 AMIs in the build section. I used 3 throughout. Also, use `github.com/hashicorp/amazon` as the plugin source.

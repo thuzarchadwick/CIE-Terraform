@@ -1,0 +1,46 @@
+own centralized private Virginia S3 bucket.
+
+create a new bucket (choose a globally unique name):
+aws s3api create-bucket \
+  --bucket thuzar-central-ssm-agent-us-east-1-2026 \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account
+
+  result
+    "Location": "/thuzar-central-ssm-agent-us-east-1-2026",
+    "BucketArn": "arn:aws:s3:::thuzar-central-ssm-agent-us-east-1-2026"
+
+
+
+The process is:
+1. Download the SSM Agent .deb package.
+2. Upload it to your Virginia S3 bucket.
+3. Allow your EC2 instance IAM role to access the object.
+4. Use aws s3 cp in your user-data script to download it through the Virginia S3 Interface VPC Endpoint.
+5. Install it using dpkg.
+Step 1: Download the package
+On your local Linux machine:
+curl -fL \
+  https://s3.us-east-1.amazonaws.com/amazon-ssm-us-east-1/latest/debian_amd64/amazon-ssm-agent.deb \
+  -o amazon-ssm-agent.deb
+
+Step 2: Upload to Virginia S3
+aws s3 cp amazon-ssm-agent.deb \
+  s3://YOUR-BUCKET-NAME/ssm/amazon-ssm-agent.deb \
+  --region us-east-1
+###
+aws s3 cp amazon-ssm-agent.deb \
+  s3://thuzar-central-ssm-agent-us-east-1-2026/ssm/amazon-ssm-agent.deb \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account
+
+
+Step 3. Verify the upload
+aws s3 ls \
+  s3://thuzar-central-ssm-agent-us-east-1-2026/ssm/ \
+  --region us-east-1 \
+  --profile thuzar-aws-master-account
+
+Keep the remaining installation commands unchanged.
+
+Important: Your EC2 instance needs AWS CLI installed, s3:GetObject permission, and network connectivity to the Virginia S3 endpoint.
